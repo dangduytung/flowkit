@@ -79,6 +79,9 @@ class FlowKitClient:
     def post(self, path: str, data: dict) -> Any:
         return self.request(path, method="POST", data=data)
 
+    def patch(self, path: str, data: dict) -> Any:
+        return self.request(path, method="PATCH", data=data)
+
     # ------------------------------------------------------------------ endpoints
 
     def is_ready(self) -> bool:

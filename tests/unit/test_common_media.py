@@ -188,3 +188,82 @@ class TestFlowWatermarkMask:
         out = tmp_path / "f.png"
         run_ffmpeg(["-f", "lavfi", "-i", "color=c=gray:s=720x1280:d=0.1", "-vf", flow_watermark_filter(), "-frames:v", "1", str(out)])
         assert out.stat().st_size > 0
+
+    def test_image_mask_covers_portrait_and_landscape_corners(self, tmp_path):
+        from tools.common.media.flowmark import image_watermark_mask
+
+        for w, h, cx, cy in ((768, 1376, 672, 1280), (1376, 768, 1280, 672)):
+            mask = image_watermark_mask(w, h, tmp_path).read_bytes()
+            header_end = mask.index(b"255\n") + 4
+            pixels = mask[header_end:]
+            assert len(pixels) == w * h
+            assert pixels[cy * w + cx] == 255
+            assert pixels[(cy - 22) * w + (cx - 22)] == 0
+
+    def test_landscape_video_mask_anchors_bottom_right_corner(self, tmp_path):
+        from tools.common.media.flowmark import flow_watermark_mask
+
+        mask = flow_watermark_mask(1280, 720, tmp_path).read_bytes()
+        header_end = mask.index(b"255\n") + 4
+        pixels = mask[header_end:]
+        assert pixels[600 * 1280 + 1160] == 255
+        assert pixels[570 * 1280 + 1130] == 0
+
+    def test_remove_image_and_video_watermark_round_trip(self, tmp_path):
+        from tools.common.ffmpeg import has_audio_stream, probe_dimensions, run_ffmpeg
+        from tools.common.media.flowmark import remove_image_watermark, remove_video_watermark
+
+        img_in = tmp_path / "still.png"
+        img_out = tmp_path / "still_clean.jpg"
+        run_ffmpeg([
+            "-f", "lavfi", "-i", "color=c=black:s=768x1376:d=0.1",
+            "-vf", "drawbox=x=660:y=1268:w=24:h=24:color=white:t=fill",
+            "-frames:v", "1", str(img_in),
+        ])
+        remove_image_watermark(img_in, img_out)
+        assert probe_dimensions(img_out) == (768, 1376)
+        # Verify the white box inside the sparkle mask was repainted dark.
+        raw_pgm = tmp_path / "check_img.pgm"
+        run_ffmpeg(["-i", str(img_out), "-vf", "crop=8:8:668:1276,format=gray", str(raw_pgm)])
+        px = raw_pgm.read_bytes().split(b"255\n", 1)[1]
+        assert max(px) < 30
+
+        # Nano Banana 2.1 (BELUGA) places the sparkle at 128px from bottom-right instead of 96px.
+        beluga_in = tmp_path / "beluga.png"
+        beluga_out = tmp_path / "beluga_clean.jpg"
+        run_ffmpeg([
+            "-f", "lavfi", "-i", "color=c=black:s=768x1376:d=0.1",
+            "-vf", "drawbox=x=628:y=1236:w=24:h=24:color=white:t=fill",
+            "-frames:v", "1", str(beluga_in),
+        ])
+        remove_image_watermark(beluga_in, beluga_out)
+        beluga_pgm = tmp_path / "check_beluga.pgm"
+        run_ffmpeg(["-i", str(beluga_out), "-vf", "crop=8:8:636:1244,format=gray", str(beluga_pgm)])
+        bpx = beluga_pgm.read_bytes().split(b"255\n", 1)[1]
+        assert max(bpx) < 30
+
+        vid_in = tmp_path / "clip.mp4"
+        vid_out = tmp_path / "clip_clean.mp4"
+        run_ffmpeg([
+            "-f", "lavfi", "-i", "color=c=black:s=720x1280:d=0.4:r=10",
+            "-f", "lavfi", "-i", "sine=f=440:d=0.4",
+            "-vf", "drawbox=x=588:y=1148:w=24:h=24:color=white:t=fill",
+            "-shortest", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", str(vid_in),
+        ])
+        remove_video_watermark(vid_in, vid_out)
+        assert probe_dimensions(vid_out) == (720, 1280)
+        assert has_audio_stream(vid_out)
+        vid_pgm = tmp_path / "check_vid.pgm"
+        run_ffmpeg(["-i", str(vid_out), "-frames:v", "1", "-vf", "crop=8:8:596:1156,format=gray", str(vid_pgm)])
+        vpx = vid_pgm.read_bytes().split(b"255\n", 1)[1]
+        assert max(vpx) < 30
+
+    def test_truncated_pgm_does_not_crash_image_detector(self, tmp_path):
+        import pytest
+        from tools.common.media.flowmark import _read_pgm_gray, image_watermark_filter_for
+
+        bad_pgm = tmp_path / "bad.pgm"
+        bad_pgm.write_bytes(b"P5 10")
+        with pytest.raises(ValueError, match="Truncated PGM"):
+            _read_pgm_gray(bad_pgm)
+        assert "removelogo=" in image_watermark_filter_for(tmp_path / "missing.jpg")

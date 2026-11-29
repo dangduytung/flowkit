@@ -15,10 +15,20 @@ from tools.common.media.extractor import (
     extract_vertical_subclip,
     extract_zip,
 )
+from tools.common.media.sfx import (
+    DEFAULT_SFX_DIR,
+    SFX_CATALOG,
+    SfxCue,
+    detect_sfx_events,
+    synthesize_sfx_track,
+)
 
 __all__ = [
     "CoverStyle",
+    "DEFAULT_SFX_DIR",
     "ExtractedAssets",
+    "SFX_CATALOG",
+    "SfxCue",
     "assemble_scene_clip",
     "calculate_smart_subclip_starts",
     "concat_audio_files",
@@ -27,9 +37,11 @@ __all__ = [
     "create_hybrid_subclip",
     "create_image_slide_clip",
     "create_silent_version",
+    "detect_sfx_events",
     "export_voiceover_script",
     "extract_vertical_subclip",
     "extract_zip",
     "format_cover_text",
     "plan_subclip_starts",
+    "synthesize_sfx_track",
 ]

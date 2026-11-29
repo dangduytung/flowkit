@@ -37,6 +37,15 @@ class SparkleMark:
 # Measured on 27 Flow renders: the sparkle spans x 576-623, y 1136-1183.
 FLOW_WATERMARK_SPARKLE = SparkleMark(cx=599.5, cy=1159.5, radius=24.0)
 
+# Measured on Nano Banana 2 renders (768x1376 portrait and 1376x768 landscape):
+# the 48x48px Gemini sparkle is centered ~96px from the bottom-right corner on base short edge 768.
+IMAGE_WATERMARK_BASE_SHORT = 768
+IMAGE_WATERMARK_SPARKLE = SparkleMark(cx=672.0, cy=1280.0, radius=24.0)
+# Measured on Nano Banana 2.1 (BELUGA) renders (768x1376 portrait and 1376x768 landscape):
+# the ~54x54px Gemini sparkle shifted inward to ~128px from the bottom-right corner.
+IMAGE_WATERMARK_SPARKLE_BELUGA = SparkleMark(cx=640.0, cy=1248.0, radius=27.0)
+IMAGE_WATERMARK_CANDIDATES = (IMAGE_WATERMARK_SPARKLE_BELUGA, IMAGE_WATERMARK_SPARKLE)
+
 # File types found in a scraped product zip.
 IMAGE_SUFFIXES = (".jpg", ".jpeg", ".png", ".webp")
 VIDEO_SUFFIXES = (".mp4",)
@@ -50,6 +59,10 @@ SCENE_TAIL_PAD_SECONDS = 0.4
 
 __all__ = [
     "FLOW_WATERMARK_SPARKLE",
+    "IMAGE_WATERMARK_BASE_SHORT",
+    "IMAGE_WATERMARK_CANDIDATES",
+    "IMAGE_WATERMARK_SPARKLE",
+    "IMAGE_WATERMARK_SPARKLE_BELUGA",
     "SparkleMark",
     "IMAGE_SUFFIXES",
     "MIN_FLOW_CLIP_BYTES",
