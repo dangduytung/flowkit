@@ -22,6 +22,7 @@ from agent.services.omni_flash import (
     OMNI_FLASH_VALID_DURATIONS,
     generate_omni_flash_first_frame_video,
     generate_omni_flash_first_last_video,
+    generate_omni_flash_video,
 )
 
 
@@ -486,7 +487,7 @@ class FlowProvider(MediaProvider):
             operations = [{"operation": {"name": existing_op}, "status": "MEDIA_GENERATION_STATUS_PENDING"}]
             return await _poll_operations(self._client, operations)
 
-        submit_result = await self._client.generate_video_from_references(
+        common = dict(
             reference_media_ids=ref_ids,
             prompt=job.prompt,
             project_id=ex.get("project_id", "0"),
@@ -494,6 +495,14 @@ class FlowProvider(MediaProvider):
             aspect_ratio=ex.get("aspect", "VIDEO_ASPECT_RATIO_PORTRAIT"),
             user_paygate_tier=ex.get("tier", "PAYGATE_TIER_TWO"),
         )
+        if ex.get("model_family") == "omni_flash":
+            submit_result = await generate_omni_flash_video(
+                duration_s=_omni_duration(ex.get("duration_s")),
+                resolution=ex.get("resolution") or config.OMNI_FLASH_RESOLUTION,
+                **common,
+            )
+        else:
+            submit_result = await self._client.generate_video_from_references(**common)
 
         if _is_error(submit_result):
             return submit_result

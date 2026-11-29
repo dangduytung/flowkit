@@ -358,6 +358,13 @@ class OperationService:
         ref_names_r2v: list[str] = []
         seen: set[str] = set()
 
+        # The composed scene is the primary ingredient for Omni projects.
+        if project and project.get("video_model_family") == "omni_flash":
+            scene_mid = scene.get(f"{prefix}_image_media_id")
+            if scene_mid:
+                ref_ids.append(scene_mid)
+                seen.add(scene_mid)
+
         # 1. end_scene image (highest priority for chain scenes)
         if end_id and end_id not in seen:
             ref_ids.append(end_id)
@@ -396,6 +403,8 @@ class OperationService:
                 "aspect": aspect,
                 "scene_id": scene.get("id", ""),
                 "ref_media_ids": ref_ids,
+                "model_family": (project or {}).get("video_model_family", "veo"),
+                "duration_s": scene.get("duration"),
                 "request_id": request_id,
                 "project_name": project.get("name") if project else "",
                 "display_order": scene.get("display_order", 0),

@@ -13,6 +13,7 @@ from agent.config import (
 )
 from agent.services.flow_client import get_flow_client
 from agent.api.debug_gate import DEBUG
+from tools.common.omni_v12 import OMNI_V11_FAMILY, OMNI_V12_FAMILY, is_omni_v12_active
 from agent.services.flow_project_session import current_session_project, ensure_session_project
 from agent.services.omni_flash import (
     check_omni_flash_status,
@@ -191,6 +192,7 @@ async def extension_status():
         # One transport now. The key stays so the documented pre-flight check
         # (CLAUDE.md) keeps reading {"transport": "batch", ...}.
         "transport": "batch",
+        "omni_video_family": OMNI_V12_FAMILY if is_omni_v12_active() else OMNI_V11_FAMILY,
         "flow_project_id": FLOW_PROJECT_ID or None,
         "allow_degraded": FLOW_ALLOW_DEGRADED,
         "flow_key_present": client._flow_key is not None,

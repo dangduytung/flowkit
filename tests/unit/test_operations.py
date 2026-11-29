@@ -221,6 +221,29 @@ class TestGenerateSceneVideoRetry:
 # Test: edit_scene_image
 # ---------------------------------------------------------------------------
 
+@pytest.mark.asyncio
+async def test_omni_ingredients_uses_scene_image_and_omni_submit(service, base_scene, mock_client):
+    """An Ingredients request must use its scene and must never fall back to Veo."""
+    base_scene["duration"] = 8
+    base_scene["character_names"] = []
+    receipt = {"data": {"operations": [{
+        "operation": {"name": SAMPLE_UUID_2},
+        "status": "MEDIA_GENERATION_STATUS_SUCCESSFUL",
+    }]}}
+    with patch("agent.sdk.services.operations.crud") as ops_crud, \
+         patch("agent.sdk.services.operations._build_video_prompt", new=AsyncMock(return_value="p")), \
+         patch("agent.sdk.services.flow_provider.generate_omni_flash_video",
+               new=AsyncMock(return_value=receipt)) as submit, \
+         patch("agent.sdk.services.flow_provider._remember_op", new=AsyncMock()):
+        ops_crud.get_project = AsyncMock(return_value={"video_model_family": "omni_flash"})
+        result = await service.generate_scene_video_refs(base_scene, "VERTICAL")
+
+    assert result is receipt
+    assert submit.await_args.kwargs["reference_media_ids"] == [SAMPLE_UUID]
+    assert submit.await_args.kwargs["duration_s"] == 8
+    assert submit.await_args.kwargs["aspect_ratio"] == "VIDEO_ASPECT_RATIO_PORTRAIT"
+    mock_client.generate_video_from_references.assert_not_called()
+
 class TestEditSceneImage:
     @pytest.mark.asyncio
     async def test_calls_edit_image_with_source_media_id(self, service, base_scene, mock_client):

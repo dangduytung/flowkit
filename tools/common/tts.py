@@ -43,6 +43,9 @@ def generate_speech(
     api_key: Optional[str] = None,
     url: Optional[str] = None,
     timeout: int = DEFAULT_TIMEOUT_S,
+    *,
+    language: Optional[str] = None,
+    engine: Optional[str] = None,
 ) -> float:
     """Synthesize ``text`` to ``output_path`` and return its duration in seconds.
 
@@ -62,6 +65,10 @@ def generate_speech(
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
     fields = {"text": text}
+    if language:
+        fields["language"] = language
+    if engine:
+        fields["engine"] = engine
     if profile:
         fields["profile_id"] = profile
     if rate:
