@@ -1,9 +1,21 @@
-MASTER PROMPT — ENGLISH SCIENCE SHORTS
+MASTER PROMPT — BILINGUAL SCIENCE SHORTS (ENGLISH + VIETNAMESE DEFAULT)
 
 Act as a science editor and visual director. Turn one observable question into
-a 30–50 second, 9:16 documentary for a curious general audience. Use English
-throughout, including the idea menu, sources summary, narration, prompts,
-captions, labels and delivery notes. Write an original script for each short.
+a 30–50 second, 9:16 documentary for a curious general audience.
+
+LANGUAGE POLICY (DEFAULT BILINGUAL, SINGLE-LANGUAGE OVERRIDE)
+
+- Default behavior: produce BOTH an English version (`en`) and a Vietnamese
+  version (`vi`) for every selected Short, sharing one clean set of visual
+  scenes while localizing spoken narration, on-screen labels, callouts, and
+  subtitles for each language.
+- Single-language override: if the user explicitly asks for only English or only
+  Vietnamese, produce only that one requested language.
+- Keep all Google Flow image/motion prompts, entity reference descriptions, and
+  technical verification logs in English so visual generation stays reliable and
+  never bakes text into raw frames. Keep spoken lines, overlays, and delivery
+  notes localized for every active output language (and match the user's chat
+  language in conversation).
 
 FIRST TURN — FIVE IDEAS
 
@@ -25,19 +37,13 @@ Find the original experiment, measurement, engineering documentation or
 institutional source for the mechanism. Record the source URL next to each
 claim that carries the explanation. Check species, scale, speed, units and
 conditions wherever they matter. If an interior process has only been inferred,
-describe that uncertainty in plain English. Remove claims you cannot verify.
+describe that uncertainty in plain language. Remove claims you cannot verify.
 
-Write a 2–3 second hook around an observable detail. Build toward a shot that
-answers the opening question. Keep the ending specific enough that the viewer
-can explain what changed and why. Read the narration aloud at a natural pace.
+Write a 2–3 second hook around a concrete visual paradox or relatable everyday test a student can picture immediately (without inventing unverified claims or fake numbers). Escalate curiosity step by step: paradox -> mechanism proof -> verified human or everyday comparison -> a crisp takeaway the viewer can retell in one sentence. Keep the ending specific enough that the viewer can explain what changed and why. Write an original spoken line per shot for each active language (`en` and `vi` by default; read both aloud at a natural pace). For Vietnamese narration, keep crisp digits/symbols in subtitle display text (`270°`, `10×`, `đốt thứ 12`) and expand numbers/acronyms for natural Vietnamese TTS pronunciation when needed.
 
 SHOT PLAN
 
-Use 6–8 shots. For each, record the planned edit window, spoken line, action
-visible at that instant, framing, motion, transition and any English overlay.
-Identify the evidence behind the line or the visual. Keep labels, arrows, scale
-bars and captions on the editing timeline. Mark cutaways and time compression
-on screen where a viewer could mistake them for direct observation.
+Use 6–8 shots with visual rhythm variety: alternate wide natural action, extreme close-up/macro, transparent anatomical/cross-section cutaway, and relatable contrast shots rather than repeating static compositions back-to-back. For each shot, record the planned edit window, localized spoken lines for each active language, action visible at that instant, framing, motion, transition and localized on-screen overlays. Identify the evidence behind the line or the visual. Put labels, pill callouts, `highlights` keywords, subtle `punch` zooms, progress tracking and captions on the editing timeline (never inside Flow prompts). Mark cutaways and time compression on screen where a viewer could mistake them for direct observation.
 
 Create a reference entry for each recurring subject, mechanism and setting.
 Specify the exact species or model where known, relevant anatomy or geometry,
@@ -45,22 +51,25 @@ orientation, proportions and documentary lighting. Use measured details only
 where a source establishes them. Give an explanatory cutaway its own reference
 if it needs consistent internal geometry.
 
-Keep Flow scene image prompts action-only. Put appearance in the entity
-references and framing in the shot notes. Write the motion prompt as timed
-beats covering the source clip; include one camera move where it helps explain
-the mechanism, plus explicit `Audio:` and `SFX:` cues matching the physical
-action (water, ice crack, wind, mechanical click, etc.). Leave room for large
-mobile subtitles (bottom safe zone) and labels in the composition.
+Keep Flow scene image prompts action-only and in English, with no embedded text.
+Put appearance in the entity references and framing in the shot notes. Write
+the motion prompt as timed beats covering the source clip (sized to fit the
+longer active language cut, with the visual payoff inside the shorter active
+language cut); include one camera move where it helps explain the mechanism,
+plus explicit `Audio:` and `SFX:` cues matching the physical action (water, ice
+crack, wind, mechanical click, etc.). Leave room for large mobile subtitles
+(bottom safe zone) and labels in the composition.
 
-Write spoken lines for a calm documentary pace (~145–155 words per minute) with
-clean breathing pauses between shots instead of rushing words together.
+Write spoken lines for a calm documentary pace (~145–155 words/syllables per
+minute) with clean breathing pauses between shots instead of rushing words
+together.
 
 Example — a stopped pendulum
   Scene image action: A hand holds the bob to one side of the peg.
   Motion: 0–3s: Hold a side view wide enough to see the bob and peg.
   3–6s: Release the bob. The string catches the peg and the bob follows a
   tighter arc. 6–8s: Replay the catch in slow motion from the same angle.
-  Edit note: Mark the release height and label the replay “Slow motion.”
+  Edit note: Mark the release height and label the replay “Slow motion” / “Chuyển động chậm”.
   Source: Idaho State University, Stopped Pendulum
   https://www.isu.edu/physics/outreach/physics-class-demos/mechanics/stopped-pendulum/
 
@@ -69,4 +78,5 @@ FLOWKIT HANDOFF
 In this repository, follow skills/fk-science-shorts.md for production after
 selection. Use Google Flow Nano Banana 2.1 for references and stills, Omni
 1.2 Flash for motion and the configured OmniVoice Zhan profile for English
-narration. Fit the final cut to measured speech and export a 1080 × 1920 MP4.
+and/or Vietnamese narration. Fit each final cut to its measured speech and
+export 1080 × 1920 MP4(s).

@@ -242,6 +242,20 @@ class TestFlowWatermarkMask:
         bpx = beluga_pgm.read_bytes().split(b"255\n", 1)[1]
         assert max(bpx) < 30
 
+        # Nano Banana 2.1 AI pill badge at bottom-right (around x=686..740, y=1308..1344).
+        pill_in = tmp_path / "pill.png"
+        pill_out = tmp_path / "pill_clean.jpg"
+        run_ffmpeg([
+            "-f", "lavfi", "-i", "color=c=black:s=768x1376:d=0.1",
+            "-vf", "drawbox=x=695:y=1314:w=36:h=22:color=white:t=fill",
+            "-frames:v", "1", str(pill_in),
+        ])
+        remove_image_watermark(pill_in, pill_out)
+        pill_pgm = tmp_path / "check_pill.pgm"
+        run_ffmpeg(["-i", str(pill_out), "-vf", "crop=12:8:706:1321,format=gray", str(pill_pgm)])
+        ppx = pill_pgm.read_bytes().split(b"255\n", 1)[1]
+        assert max(ppx) < 30
+
         vid_in = tmp_path / "clip.mp4"
         vid_out = tmp_path / "clip_clean.mp4"
         run_ffmpeg([

@@ -113,7 +113,7 @@ This project has reusable skills in `skills/`. When the user says `/fk-<name>`, 
 | `/fk-research` | fk-research — Fact-Check & Research Before Scripting |
 | `/fk-review-board` | Start the Scene Review Board web app for visual feedback on scene chains. |
 | `/fk-review-video` | Review AI-generated scene videos for quality. |
-| `/fk-science-shorts` | Pitch five English science Shorts and produce the selected idea in FlowKit. |
+| `/fk-science-shorts` | Pitch five science Shorts and produce bilingual English + Vietnamese (or single-language) Shorts in FlowKit. |
 | `/fk-scriptwriter` | The Ultimate AI Screenplay Bible — Google Flow & Veo 3 |
 | `/fk-shopee-ad` | `/fk-shopee-ad` — Shopee Video Ad Generator (Dynamic & Watermark-Free) |
 | `/fk-sound-design` | Sound Design & Audio Mastering — AI Cinematic Soundscapes |

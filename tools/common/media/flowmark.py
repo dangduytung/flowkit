@@ -264,20 +264,75 @@ def _score_box_fallback(px: bytes, pw: int, ph: int, scale: float) -> Optional[t
     return None
 
 
-def _detect_image_sparkle_geometry(image: Path, width: int, height: int) -> tuple[tuple[float, float], float]:
-    """Locate the bottom-right Gemini sparkle across legacy (96px) and BELUGA (128px) placements."""
+def _write_pill_mask(
+    width: int,
+    height: int,
+    cache_dir: Path = _CACHE_DIR,
+) -> Path:
+    """PGM mask covering Nano Banana 2.1's bottom-right rounded ``AI`` pill badge."""
+    scale = min(width, height) / IMAGE_WATERMARK_BASE_SHORT
+    path = cache_dir / f"image_ai_pill_{width}x{height}.pgm"
+    if path.exists():
+        return path
+    x0 = max(0, int(round(width - 85.0 * scale)))
+    x1 = min(width - 1, int(round(width - 25.0 * scale)))
+    y0 = max(0, int(round(height - 71.0 * scale)))
+    y1 = min(height - 1, int(round(height - 29.0 * scale)))
+    cy = 0.5 * (y0 + y1)
+    r = max(1.0, 0.5 * (y1 - y0))
+    cx_l = x0 + r
+    cx_r = x1 - r
+    pixels = bytearray(width * height)
+    for y in range(max(0, y0 - 2), min(height, y1 + 3)):
+        for x in range(max(0, x0 - 2), min(width, x1 + 3)):
+            if x < cx_l:
+                inside = (x - cx_l) ** 2 + (y - cy) ** 2 <= r ** 2
+            elif x > cx_r:
+                inside = (x - cx_r) ** 2 + (y - cy) ** 2 <= r ** 2
+            else:
+                inside = y0 <= y <= y1
+            if inside:
+                pixels[y * width + x] = 255
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    tmp.write_bytes(f"P5\n{width} {height}\n255\n".encode("ascii") + bytes(pixels))
+    tmp.replace(path)
+    return path
+
+
+def _has_ai_pill_badge(px: bytes, pw: int, ph: int, scale: float) -> bool:
+    """Detect whether the bottom-right ``AI`` pill badge stands out from its surrounding ring."""
+    x0 = max(2, int(round(pw - 82.0 * scale)))
+    x1 = min(pw - 3, int(round(pw - 28.0 * scale)))
+    y0 = max(6, int(round(ph - 68.0 * scale)))
+    y1 = min(ph - 3, int(round(ph - 32.0 * scale)))
+    if x1 <= x0 + 4 or y1 <= y0 + 4:
+        return False
+    inner = [px[y * pw + x] for y in range(y0 + 3, y1 - 2) for x in range(x0 + 4, x1 - 3)]
+    ring_y_top = max(0, y0 - 12)
+    ring_y_bot = max(ring_y_top + 1, y0 - 3)
+    ring = [px[y * pw + x] for y in range(ring_y_top, ring_y_bot) for x in range(x0, x1 + 1)]
+    if not inner or not ring:
+        return False
+    ring_mean = sum(ring) / len(ring)
+    return max(abs(max(inner) - ring_mean), abs(min(inner) - ring_mean)) >= 14.0
+
+
+def _detect_image_sparkle_geometry(image: Path, width: int, height: int) -> tuple[tuple[float, float], float, bool]:
+    """Locate the bottom-right Gemini sparkle and detect any Nano Banana 2.1 ``AI`` pill badge."""
     default_mark = IMAGE_WATERMARK_SPARKLE_BELUGA
     default_off = (_DEFAULT_IMAGE_SIZE[0] - default_mark.cx, _DEFAULT_IMAGE_SIZE[1] - default_mark.cy)
     scale = min(width, height) / IMAGE_WATERMARK_BASE_SHORT
     corner = _crop_corner_gray(image, width, height, scale)
     if corner is None:
-        return default_off, default_mark.radius
+        return default_off, default_mark.radius, False
     pw, ph, px = corner
-    return (
+    sparkle = (
         _score_rim_candidates(px, pw, ph, scale)
         or _score_box_fallback(px, pw, ph, scale)
         or (default_off, default_mark.radius)
     )
+    return sparkle[0], sparkle[1], _has_ai_pill_badge(px, pw, ph, scale)
 
 
 def _probe_or_default(media: Path, fallback: tuple[int, int]) -> tuple[int, int]:
@@ -295,10 +350,14 @@ def flow_watermark_filter_for(video: Path) -> str:
 
 
 def image_watermark_filter_for(image: Path) -> str:
-    """Same, sized to ``image`` and centered on its detected corner sparkle."""
+    """Same, sized to ``image`` and centered on its detected sparkle and optional ``AI`` pill."""
     width, height = _probe_or_default(image, _DEFAULT_IMAGE_SIZE)
-    off_br, base_radius = _detect_image_sparkle_geometry(Path(image), width, height)
-    return image_watermark_filter(width, height, off_br=off_br, base_radius=base_radius)
+    off_br, base_radius, has_pill = _detect_image_sparkle_geometry(Path(image), width, height)
+    sparkle = image_watermark_filter(width, height, off_br=off_br, base_radius=base_radius)
+    if not has_pill:
+        return sparkle
+    pill_mask = _write_pill_mask(width, height)
+    return f"{sparkle},removelogo=f='{filter_path(pill_mask)}'"
 
 
 def remove_image_watermark(src: Path, dst: Optional[Path] = None) -> Path:

@@ -10,6 +10,7 @@ from tools.common.ffmpeg import run_ffmpeg
 from tools.common.settings import REPO_ROOT
 
 DEFAULT_SFX_DIR = REPO_ROOT / "assets" / "sfx"
+DEFAULT_SCIENCE_BGM_DIR = REPO_ROOT / "assets" / "bgm" / "science"
 
 # Non-greedy timed beat extractor: stops before the next `X-Ys` beat or `Audio:`/`SFX:` footer
 # so single-line video prompts distribute SFX cues across their true timestamps.
@@ -86,6 +87,31 @@ SFX_CATALOG: dict[str, dict[str, object]] = {
         "keywords": ("reveal", "secret", "mystery", "gravity", "space", "planet", "scale", "impact", "suddenly", "watch"),
         "gain": 0.50,
         "synth": "anoisesrc=d=1.6:c=brown:r=48000:a=0.35,lowpass=f=220,afade=t=in:st=0:d=0.4,afade=t=out:st=0.9:d=0.7",
+    },
+    "heartbeat_pulse": {
+        "keywords": ("blood", "pulse", "heart", "artery", "arteries", "reservoir", "reservoirs", "circulation", "brain", "stroke"),
+        "gain": 0.55,
+        "synth": (
+            "aevalsrc=0.50*sin(2*PI*56*t)*exp(-14*t)"
+            "+0.32*sin(2*PI*44*max(0\\,t-0.18))*exp(-16*max(0\\,t-0.18))*gte(t\\,0.18)"
+            ":d=0.85:s=48000,lowpass=f=220"
+        ),
+    },
+    "ct_scan_hum": {
+        "keywords": ("scan", "scanner", "ct", "x-ray", "xray", "contrast", "dye", "imaging", "microscope", "lens", "cutaway"),
+        "gain": 0.42,
+        "synth": (
+            "aevalsrc=0.22*sin(2*PI*(320+70*t)*t)*sin(PI*min(1\\,t/1.2))"
+            "+0.12*sin(2*PI*640*t)*exp(-3.5*t):d=1.20:s=48000,bandpass=f=480:w=420"
+        ),
+    },
+    "motion_whoosh": {
+        "keywords": ("twist", "rotate", "turn", "spin", "pivot", "swivel", "whip", "swoop", "wing", "feather", "owl"),
+        "gain": 0.40,
+        "synth": (
+            "anoisesrc=d=0.65:c=pink:r=48000:a=0.28,"
+            "bandpass=f=520:w=360,afade=t=in:st=0:d=0.18,afade=t=out:st=0.28:d=0.37"
+        ),
     },
 }
 
@@ -226,10 +252,69 @@ def synthesize_sfx_track(
     return output_wav
 
 
+def resolve_science_bgm(bgm_dir: Path = DEFAULT_SCIENCE_BGM_DIR) -> Optional[Path]:
+    """Pick an authored science BGM track from ``assets/bgm/science/`` if present."""
+    if not Path(bgm_dir).is_dir():
+        return None
+    for ext in ("*.wav", "*.mp3", "*.m4a", "*.ogg"):
+        hits = sorted(Path(bgm_dir).glob(ext))
+        if hits:
+            return hits[0]
+    return None
+
+
+def synthesize_science_bed(
+    duration_s: float,
+    output_wav: Path,
+    *,
+    sample_rate: int = 48000,
+) -> Path:
+    """Render a warm, subtle minor-key curiosity ambient bed for science Shorts."""
+    if duration_s <= 0:
+        raise ValueError(f"Science bed duration must be positive, got {duration_s}")
+    if sample_rate <= 0:
+        raise ValueError(f"Sample rate must be positive, got {sample_rate}")
+
+    output_wav = Path(output_wav)
+    output_wav.parent.mkdir(parents=True, exist_ok=True)
+    dur = max(0.5, float(duration_s))
+    fade_in = min(0.6, dur * 0.2)
+    fade_out = min(1.2, dur * 0.3)
+    fade_start = max(0.0, dur - fade_out)
+
+    # Warm D-minor/Dorian pad (D3/A3/F4/E4) + gentle 1.6 Hz curiosity pulse, filtered soft.
+    expr = (
+        "0.16*sin(2*PI*146.83*t)"
+        "+0.11*sin(2*PI*220.00*t)"
+        "+0.06*(0.5+0.5*sin(2*PI*0.18*t))*sin(2*PI*349.23*t)"
+        "+0.05*(0.5+0.5*cos(2*PI*0.23*t))*sin(2*PI*329.63*t)"
+        "+0.10*sin(2*PI*73.42*t)*(0.35+0.65*pow(0.5+0.5*cos(2*PI*1.6*t),6))"
+    )
+    af = (
+        f"lowpass=f=680,highpass=f=45,"
+        f"aecho=0.8:0.7:180|310:0.22|0.16,"
+        f"afade=t=in:st=0:d={fade_in:.3f},"
+        f"afade=t=out:st={fade_start:.3f}:d={fade_out:.3f},"
+        f"alimiter=limit=0.85"
+    )
+    run_ffmpeg([
+        "-f", "lavfi",
+        "-i", f"aevalsrc='{expr}':d={dur:.3f}:s={sample_rate}:c=stereo",
+        "-af", af,
+        "-c:a", "pcm_s16le",
+        "-t", f"{dur:.3f}",
+        str(output_wav),
+    ])
+    return output_wav
+
+
 __all__ = [
+    "DEFAULT_SCIENCE_BGM_DIR",
     "DEFAULT_SFX_DIR",
     "SFX_CATALOG",
     "SfxCue",
     "detect_sfx_events",
+    "resolve_science_bgm",
+    "synthesize_science_bed",
     "synthesize_sfx_track",
 ]
