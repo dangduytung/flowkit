@@ -83,6 +83,8 @@ def test_vietnamese_narration_reads_narration_vi_and_expands_numbers(monkeypatch
     assert resolve_cli_languages(["both"], proj_dir) == ["en", "vi"]
     assert "hai trăm bảy mươi độ" in normalize_vietnamese_tts_text("xoay 270°")
     assert "mười lần" in normalize_vietnamese_tts_text("rộng 10×")
+    assert "gấp hai phẩy sáu lần" in normalize_vietnamese_tts_text("rộng gấp 2,6 lần")
+    assert "khoảng hai phẩy sáu lần" in normalize_vietnamese_tts_text("rộng ~2,6×")
 
     responses = {
         "/api/videos/v": {"project_id": "p"},

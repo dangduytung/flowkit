@@ -244,11 +244,13 @@ def number_to_vietnamese(raw: str) -> str:
 
 
 _ORDINAL_RE = re.compile(r"\b(thứ)\s+(1|4)\b", re.IGNORECASE)
+_APPROX_RE = re.compile(r"(?:~|≈)\s*(?=-?\d)")
 
 
 def normalize_vietnamese_tts_text(text: str) -> str:
     """Expand digits, degree symbols, percentages, and multipliers so OmniVoice speaks pure Vietnamese."""
-    out = _ORDINAL_RE.sub(lambda m: f"{m.group(1)} {'nhất' if m.group(2) == '1' else 'tư'}", text)
+    out = _APPROX_RE.sub("khoảng ", text)
+    out = _ORDINAL_RE.sub(lambda m: f"{m.group(1)} {'nhất' if m.group(2) == '1' else 'tư'}", out)
     out = _DEGREE_C_RE.sub(lambda m: f"{number_to_vietnamese(m.group(1))} độ xê", out)
     out = _DEGREE_F_RE.sub(lambda m: f"{number_to_vietnamese(m.group(1))} độ ép", out)
     out = _DEGREE_RE.sub(lambda m: f"{number_to_vietnamese(m.group(1))} độ", out)

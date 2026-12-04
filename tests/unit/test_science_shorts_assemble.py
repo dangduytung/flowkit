@@ -73,6 +73,7 @@ def test_build_scene_ass_uses_large_bold_captions_and_labels():
     assert "PlayResX: 1080" in ass
     assert "PlayResY: 1920" in ass
     assert "Style: Speech,Arial,76," in ass
+    assert ",84,84,400,1\n" in ass
     assert "Style: Label,Arial,42," in ass
     assert "Style: Callout,Arial,48," in ass
     assert "RACETRACK (PLAYA)" in ass
@@ -90,6 +91,7 @@ def test_build_scene_ass_uses_large_bold_captions_and_labels():
     )
     assert "PlayResX: 1920" in landscape_ass
     assert "PlayResY: 1080" in landscape_ass
+    assert ",110,1\n" in landscape_ass
 
 
 def test_resolve_scene_video_prefers_remote_regenerated_clip_over_stale_cache(monkeypatch, tmp_path):
@@ -285,3 +287,25 @@ def test_punch_zoom_filter_and_science_sfx_bgm_synthesis(tmp_path):
     assert bed.is_file()
     assert has_audio_stream(bed)
     assert abs(probe_duration(bed) - 4.0) < 0.25
+
+
+def test_chunk_caption_phrases_avoids_orphan_words_and_keeps_phrases_intact():
+    owl_cards = asm.chunk_caption_phrases("How can an owl twist 270 degrees without a stroke?")
+    assert all(len(card.replace(r"\N", " ").split()) >= 2 for card in owl_cards)
+    assert any("270 degrees" in card.replace(r"\N", " ") for card in owl_cards)
+
+    socket_cards = asm.chunk_caption_phrases(
+        "Owls have tube-shaped eyes locked in bony sockets, so they must turn whole heads."
+    )
+    assert all(len(card.replace(r"\N", " ").split()) >= 2 for card in socket_cards)
+
+    eht_cards = asm.chunk_caption_phrases(
+        "Gas racing near light speed beams brighter toward us—just like real Event Horizon Telescope images."
+    )
+    assert all(len(card.replace(r"\N", " ").split()) >= 2 for card in eht_cards)
+    assert any("Event Horizon Telescope" in card.replace(r"\N", " ") for card in eht_cards)
+
+    vi_cards = asm.chunk_caption_phrases(
+        "Khí xoáy gần tốc độ ánh sáng rực sáng về phía ta, đúng như ảnh chụp hố đen thật."
+    )
+    assert all(len(card.replace(r"\N", " ").split()) >= 2 for card in vi_cards)

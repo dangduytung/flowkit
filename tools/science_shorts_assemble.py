@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 from pathlib import Path
 import re
 from tempfile import TemporaryDirectory
@@ -55,6 +56,9 @@ DEFAULT_LABEL_FONT_SIZE = 42
 DEFAULT_CALLOUT_FONT_SIZE = 48
 DEFAULT_MAX_CHARS_PER_LINE = 24
 DEFAULT_LANDSCAPE_MAX_CHARS = 42
+DEFAULT_PORTRAIT_SPEECH_MARGIN_V = 400
+DEFAULT_LANDSCAPE_SPEECH_MARGIN_V = 110
+DEFAULT_PORTRAIT_SPEECH_MARGIN_LR = 84
 DEFAULT_FPS = 30
 DEFAULT_BGM_VOLUME = 0.18
 PORTRAIT_SIZE = (1080, 1920)
@@ -110,17 +114,123 @@ def _wrap_lines(text: str, max_chars: int = DEFAULT_MAX_CHARS_PER_LINE) -> list[
     return lines
 
 
+_CLAUSE_SPLIT_RE = re.compile(r"(?<=[.!?;:])\s+|(?<=,)\s+|(?<=—)\s*")
+_DANGLING_TAIL_WORDS = frozenset({
+    "a", "an", "the", "and", "or", "but", "for", "nor", "so", "yet",
+    "of", "in", "on", "at", "to", "by", "as", "from", "with", "without",
+    "into", "onto", "upon", "over", "under", "through", "between", "around",
+    "about", "than", "that", "this", "these", "those", "its", "their", "my",
+    "your", "his", "her", "our", "is", "are", "was", "were", "be", "called",
+    "và", "hoặc", "nhưng", "mà", "nên", "thì", "là", "của", "cho", "với",
+    "về", "vào", "ra", "lên", "xuống", "qua", "lại", "tại", "từ", "đến",
+    "bị", "được", "để", "như", "khi", "nếu", "vì", "do", "bằng", "trên",
+    "dưới", "trong", "ngoài", "sau", "trước", "giữa", "cùng", "theo", "thay",
+    "bên", "phía", "ở", "làm", "gây", "lỗ", "ánh", "động", "cản",
+})
+
+
+def _balance_two_lines(words: Sequence[str], max_chars: int) -> list[str]:
+    """Wrap words into lines and pull dangling tail words down into line 2 when it fits."""
+    lines = _wrap_lines(" ".join(words), max_chars=max_chars)
+    if len(lines) != 2:
+        return lines
+    l0 = lines[0].split()
+    l1 = lines[1].split()
+    while len(l0) >= 2 and l0[-1].strip(",.!?;:—()\"'").lower() in _DANGLING_TAIL_WORDS:
+        candidate = " ".join([l0[-1], *l1])
+        if len(candidate) <= max_chars:
+            l1.insert(0, l0.pop())
+        else:
+            break
+    return [" ".join(l0), " ".join(l1)]
+
+
+def _card_boundary_penalty(left_word: str, right_word: str) -> float:
+    """Discourage breaking cards after articles/prepositions, numbers, or inside proper nouns."""
+    l_clean = left_word.strip(",.!?;:—()\"'")
+    r_clean = right_word.strip(",.!?;:—()\"'")
+    penalty = 0.0
+    if l_clean.lower() in _DANGLING_TAIL_WORDS:
+        penalty += 500.0
+    if any(ch.isdigit() for ch in l_clean) and not l_clean.endswith(("°", "%", "×")):
+        penalty += 600.0
+    if l_clean and r_clean and l_clean[0].isupper() and r_clean[0].isupper():
+        penalty += 600.0
+    return penalty
+
+
+def _partition_clause_cards(words: Sequence[str], num_cards: int, max_chars: int) -> list[list[str]]:
+    """Split a clause into ``num_cards`` balanced 1–2 line cards without orphan 1-word cards."""
+    n = len(words)
+    if num_cards <= 1 or n <= 1:
+        return [_balance_two_lines(words, max_chars)]
+    target_len = sum(len(w) for w in words) + max(0, n - 1)
+    avg_len = target_len / num_cards
+
+    for min_words in (2, 1):
+        if n < num_cards * min_words:
+            continue
+        memo: dict[tuple[int, int], Optional[tuple[float, list[list[str]]]]] = {}
+
+        def _solve(idx: int, rem: int) -> Optional[tuple[float, list[list[str]]]]:
+            key = (idx, rem)
+            if key in memo:
+                return memo[key]
+            if rem == 1:
+                seg = words[idx:]
+                if len(seg) < min_words:
+                    memo[key] = None
+                    return None
+                lines = _wrap_lines(" ".join(seg), max_chars=max_chars)
+                if len(lines) > 2:
+                    memo[key] = None
+                    return None
+                lines = _balance_two_lines(seg, max_chars)
+                seg_len = sum(len(w) for w in seg) + max(0, len(seg) - 1)
+                memo[key] = ((seg_len - avg_len) ** 2, [lines])
+                return memo[key]
+
+            best: Optional[tuple[float, list[list[str]]]] = None
+            max_end = n - (rem - 1) * min_words
+            for end in range(idx + min_words, max_end + 1):
+                seg = words[idx:end]
+                if len(_wrap_lines(" ".join(seg), max_chars=max_chars)) > 2:
+                    break
+                rest = _solve(end, rem - 1)
+                if rest is None:
+                    continue
+                lines = _balance_two_lines(seg, max_chars)
+                seg_len = sum(len(w) for w in seg) + max(0, len(seg) - 1)
+                penalty = _card_boundary_penalty(seg[-1], words[end])
+                if len(lines) == 1 and len(seg) == 1:
+                    penalty += 500.0
+                cost = (seg_len - avg_len) ** 2 + penalty + rest[0]
+                if best is None or cost < best[0]:
+                    best = (cost, [lines, *rest[1]])
+            memo[key] = best
+            return best
+
+        solved = _solve(0, num_cards)
+        if solved is not None:
+            return solved[1]
+
+    greedy = _wrap_lines(" ".join(words), max_chars=max_chars)
+    return [greedy[i : i + 2] for i in range(0, len(greedy), 2)]
+
+
 def chunk_caption_phrases(text: str, max_chars_per_line: int = DEFAULT_MAX_CHARS_PER_LINE) -> list[str]:
-    """Split narration into punchy 1–2 line subtitle cards for mobile readability."""
+    """Split narration into balanced 1–2 line subtitle cards without single-word orphans."""
     cleaned = _sanitize_ass_text(text)
     if not cleaned:
         return []
-    sentences = [s.strip() for s in re.split(r"(?<=[.!?;:])\s+|(?<=,)\s+", cleaned) if s.strip()]
+    clauses = [s.strip() for s in _CLAUSE_SPLIT_RE.split(cleaned) if s.strip()]
     cards: list[str] = []
-    for sentence in sentences:
-        lines = _wrap_lines(sentence, max_chars=max_chars_per_line)
-        for i in range(0, len(lines), 2):
-            cards.append(r"\N".join(lines[i : i + 2]))
+    for clause in clauses:
+        words = clause.split()
+        greedy = _wrap_lines(clause, max_chars=max_chars_per_line)
+        num_cards = max(1, math.ceil(len(greedy) / 2))
+        for card_lines in _partition_clause_cards(words, num_cards, max_chars_per_line):
+            cards.append(r"\N".join(card_lines))
     return cards
 
 
@@ -165,8 +275,11 @@ def build_scene_ass(
 ) -> str:
     """Build an ASS subtitle script scaled cleanly to ``play_res`` with highlights, pill callouts, and labels."""
     play_w, play_h = play_res
-    speech_margin_lr = max(48, int(round(72 * play_w / 1080)))
-    speech_margin_v = max(60, int(round(310 * play_h / 1920)))
+    is_portrait = play_h >= play_w
+    speech_margin_lr = max(48, int(round(DEFAULT_PORTRAIT_SPEECH_MARGIN_LR * play_w / 1080)))
+    base_margin_v = DEFAULT_PORTRAIT_SPEECH_MARGIN_V if is_portrait else DEFAULT_LANDSCAPE_SPEECH_MARGIN_V
+    base_h = 1920 if is_portrait else 1080
+    speech_margin_v = max(60, int(round(base_margin_v * play_h / base_h)))
     label_margin_lr = max(48, int(round(68 * play_w / 1080)))
     label_margin_v = max(36, int(round(155 * play_h / 1920)))
     max_chars = DEFAULT_MAX_CHARS_PER_LINE if play_w <= play_h else DEFAULT_LANDSCAPE_MAX_CHARS
